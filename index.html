@@ -195,7 +195,7 @@ async function enrich(name){const el=$('wdstats');if(!el)return;
   const km=ar&&ar.unit&&ar.unit.endsWith('Q712226');
   if(!$('wdstats'))return;
   $('wdstats').innerHTML=`<div class="stats"><div class="stat"><b>${pop?Math.round(+pop.amount).toLocaleString():'—'}</b><span>Population</span></div><div class="stat"><b>${ar&&km?Math.round(+ar.amount).toLocaleString()+' km²':'—'}</b><span>Area</span></div><div class="stat"><b>${esc(cn)}</b><span>Capital</span></div></div><div class="sub">Facts from Wikidata; figures may be a few years old.</div>`
- }catch(e){}}
+ }catch(e){if($('wdstats'))$('wdstats').innerHTML='<div class="sub">Quick facts unavailable ('+esc(e&&e.message||'lookup failed')+').</div>'}}
 // COUNTRY
 const ANT=`<div class="eyebrow">CONTINENT PROFILE</div><h2>🇦🇶 Antarctica</h2><div class="sub">Earth’s southernmost continent — not a country</div><div class="stats"><div class="stat"><b>≈14.2M km²</b><span>Area</span></div><div class="stat"><b>None</b><span>Permanent population</span></div><div class="stat"><b>≈ −89 °C</b><span>Lowest recorded</span></div><div class="stat"><b>≈ 1,000–5,000</b><span>Seasonal researchers</span></div></div><div class="divider"></div><div class="detail-title">Geography &amp; climate</div><div class="fact-list">A mostly ice-covered continent around the South Pole, the coldest, driest and windiest on Earth. Its ice sheet holds most of the planet’s fresh water.</div><div class="divider"></div><div class="detail-title">Governance</div><div class="fact-list">The 1959 Antarctic Treaty (in force 1961) reserves the continent for peaceful, scientific use and pauses territorial claims. Seven states have claims; many others run research stations.</div><div class="divider"></div><div class="detail-title">History</div><div class="fact-list">First sighted in 1820. Roald Amundsen’s party reached the South Pole in December 1911.</div>`;
 async function country(name,p){sel=name;
@@ -204,7 +204,8 @@ async function country(name,p){sel=name;
  try{const iso=p&&(p.ISO_A3||p['ISO3166-1-Alpha-3']);let d=null;
   window.rcErr=[];const F='fields=name,cca3,capital,population,area,region,subregion,currencies,languages,borders';
   const rc=async u=>{for(const q of ['?'+F,'']){try{const r=await fetch(u+(u.includes('?')?q.replace('?','&'):q));if(r.ok){const j=await r.json();return Array.isArray(j)?j[0]:j}window.rcErr.push(r.status)}catch(e){window.rcErr.push('network')}}return null};
-  if(iso&&iso!=='-99')d=await rc('https://restcountries.com/v3.1/alpha/'+iso);
+  try{const r=await fetch('/.netlify/functions/facts?code='+encodeURIComponent(iso&&iso!=='-99'?iso:'')+'&name='+encodeURIComponent(name));if(r.ok)d=await r.json();else window.rcErr.push('proxy'+r.status)}catch(e){window.rcErr.push('proxy-net')}
+  if(!d&&iso&&iso!=='-99')d=await rc('https://restcountries.com/v3.1/alpha/'+iso);
   if(!d)d=await rc('https://restcountries.com/v3.1/name/'+encodeURIComponent(name)+'?fullText=true');
   if(!d)d=await rc('https://restcountries.com/v3.1/name/'+encodeURIComponent(name));
   if(!d)throw 0;
