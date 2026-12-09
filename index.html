@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ATLAS — Explore the world through time</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#080d13;--panel:#101923;--panel2:#131f2b;--line:#243342;--muted:#8ea0b2;--text:#edf3f8;--gold:#d8b36a}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;overflow:hidden}
+.app{height:100dvh;display:grid;grid-template-columns:240px 1fr 340px;grid-template-rows:64px minmax(0,1fr) 118px}
+header{grid-column:1/4;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 20px;border-bottom:1px solid var(--line);background:#0b121a;z-index:900}
+.brand{display:flex;align-items:center;gap:10px}.logo{width:32px;height:32px;border:1px solid #947b4d;border-radius:50%;display:grid;place-items:center;color:var(--gold)}.brandname{font:700 18px 'Playfair Display';letter-spacing:3px}.tagline{color:var(--muted);font-size:9px;letter-spacing:1.5px}
+.search{width:min(420px,40vw);position:relative}.search input{width:100%;background:#111d28;border:1px solid var(--line);border-radius:9px;padding:11px 12px;color:var(--text);outline:none;font-size:16px}
+#sugg{position:absolute;top:100%;left:0;right:0;margin-top:4px;background:#101923;border:1px solid #34495a;border-radius:9px;overflow:hidden;display:none;z-index:1000;max-height:50vh;overflow-y:auto}
+#sugg div{padding:12px;font-size:13px;border-bottom:1px solid #1d2b37;cursor:pointer}#sugg small{color:var(--muted);display:block}
+aside{background:var(--panel);min-height:0;overflow:auto}.left{border-right:1px solid var(--line);padding:18px 14px}
+.section-label{font-size:10px;letter-spacing:1.7px;color:#7890a4;font-weight:700;margin:7px 9px 12px}
+.filter{display:flex;align-items:center;justify-content:space-between;padding:10px;border-bottom:1px solid #1d2b37;font-size:12px;color:#c2cfda}.filter input{accent-color:var(--gold)}
+.mapwrap{position:relative;min-width:0;min-height:0}#map{height:100%;width:100%;background:#0b1219}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(200deg) brightness(.82) contrast(.95) saturate(.45)}
+.map-top{position:absolute;top:12px;left:12px;z-index:800;background:#0d1823e8;border:1px solid var(--line);padding:9px 12px;border-radius:8px;font-size:11px;color:#b8c6d1;max-width:calc(100% - 120px)}
+.mobile-tools{display:none}
+.right{border-left:1px solid var(--line);padding:20px 18px}
+.right h2{font:600 22px 'Playfair Display';margin:4px 0 6px}.eyebrow{font-size:10px;color:var(--gold);letter-spacing:1.5px;text-transform:uppercase}.sub{font-size:12px;color:var(--muted);line-height:1.5}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}.stat{background:var(--panel2);border:1px solid #20303e;border-radius:8px;padding:10px;min-width:0}.stat b{display:block;font-size:15px;margin-bottom:3px;overflow-wrap:anywhere}.stat span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px}
+.divider{height:1px;background:var(--line);margin:16px 0}.detail-title{font-size:11px;letter-spacing:1px;color:#8fa2b4;text-transform:uppercase;margin-bottom:8px}.fact-list{font-size:13px;color:#c1ced8;line-height:1.7;overflow-wrap:anywhere}
+.btn,.reset{background:#172635;border:1px solid #2a3d4d;color:#d4e0e9;border-radius:8px;padding:9px 12px;font-size:12px;cursor:pointer;font-family:inherit}.btn.gold{border-color:var(--gold);color:var(--gold)}
+.close{display:none}
+.mw{border:1px solid #20303e;border-radius:10px;padding:11px;margin:8px 0;background:var(--panel2)}.mw .d{color:var(--gold);font-size:10px;letter-spacing:.8px}.mw b{display:block;margin:3px 0;font-size:13px}.mw p{margin:6px 0;font-size:12px;color:#b5c3cf;line-height:1.5}.mw .more{display:none}.mw.open .more{display:block}.rg{font:600 16px 'Playfair Display';color:var(--gold);margin:16px 0 2px}
+.timeline{grid-column:1/4;background:#0b121a;border-top:1px solid var(--line);padding:12px 24px calc(10px + env(safe-area-inset-bottom));z-index:900}
+.time-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.year{font:700 22px 'Playfair Display';color:var(--gold)}.era{font-size:10px;color:var(--muted);text-align:right}
+input[type=range]{width:100%;accent-color:var(--gold);height:30px;margin:0;touch-action:pan-y}
+.tb{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px}.tb .btn{padding:7px 10px;font-size:11px}
+.leaflet-control-zoom a{background:#101c27!important;color:#dce7ef!important;border-color:#314353!important}.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#13212d;color:#eaf1f6}
+@media(max-width:900px){.app{grid-template-columns:1fr;grid-template-rows:56px minmax(0,1fr) 128px}header,.timeline{grid-column:1}.left{display:none}.tagline{display:none}.search{flex:1;width:auto}.timeline{padding:8px 14px calc(8px + env(safe-area-inset-bottom))}.year{font-size:19px}
+ .mapwrap{grid-row:2}.leaflet-top.leaflet-left{margin-top:46px}
+ .right{position:fixed;left:8px;right:8px;bottom:calc(136px + env(safe-area-inset-bottom));z-index:1100;max-height:52vh;border:1px solid #34495a;border-radius:16px;box-shadow:0 -8px 40px #000c;transform:translateY(130%);transition:transform .28s ease;padding:14px 16px 20px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+ .right.open{transform:none}.close{display:block;position:sticky;top:0;float:right;margin:-4px -6px 0 8px;width:36px;height:36px;border-radius:50%;border:1px solid #34495a;background:#1b2a37;color:#fff;font-size:20px;z-index:2}
+ .mobile-tools{display:block;position:absolute;top:12px;right:12px;z-index:800}#lt{background:#0d1823ed;border:1px solid #34495a;color:#e7eef4;border-radius:8px;padding:9px 11px;font-size:12px}
+ .ml{display:none;margin-top:6px;background:#101923f5;border:1px solid #34495a;border-radius:9px;padding:10px;gap:12px}.ml.open{display:grid}.ml label{font-size:13px;white-space:nowrap}.ml input{accent-color:var(--gold)}
+ input[type=range]::-webkit-slider-thumb{height:28px;width:28px}}
+@media(min-width:901px){.right{transform:none!important}}
+.fab{position:absolute;left:12px;bottom:12px;z-index:800;background:#172635;border:1px solid var(--gold);color:var(--gold);border-radius:22px;padding:11px 16px;font-size:13px;font-family:inherit;cursor:pointer;box-shadow:0 4px 16px #0009}
+.chat{position:fixed;right:16px;bottom:134px;width:380px;max-height:70vh;z-index:1200;background:var(--panel);border:1px solid #34495a;border-radius:16px;box-shadow:0 -8px 40px #000c;display:none;flex-direction:column}.chat.open{display:flex}
+.ch{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}.ch b{font:600 16px 'Playfair Display'}.ch .eyebrow{margin-bottom:2px}
+#msgs{flex:1;overflow-y:auto;padding:12px 14px;min-height:120px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.m{margin:8px 0;font-size:13px;line-height:1.55;overflow-wrap:anywhere}.m.u{background:#1a2a38;border-radius:12px;padding:9px 12px;margin-left:36px}.m.a p{margin:0 0 8px}.m.err{color:#e47d75}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 8px}.chips button{background:#172635;border:1px solid #2a3d4d;color:#cfdce6;border-radius:16px;padding:7px 11px;font-size:12px;font-family:inherit}
+.cin{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}.cin input{flex:1;min-width:0;background:#111d28;border:1px solid var(--line);border-radius:9px;padding:11px;color:var(--text);font-size:16px;outline:none}
+@media(max-width:900px){.chat{left:8px;right:8px;width:auto;bottom:calc(136px + env(safe-area-inset-bottom));max-height:62vh}}
+</style></head><body>
+<div class="app">
+<header><div class="brand"><div class="logo">✧</div><div><div class="brandname">ATLAS</div><div class="tagline">THE WORLD, THROUGH TIME</div></div></div>
+<div class="search"><input id="search" placeholder="Search country, city or event…" autocomplete="off" enterkeyhint="search"><div id="sugg"></div></div></header>
+<aside class="left"><div class="section-label">DISCOVER LAYERS</div>
+<label class="filter"><span>⚔ Wars &amp; conflicts</span><input type="checkbox" data-filter="war" checked></label>
+<label class="filter"><span>⌂ Historical sites</span><input type="checkbox" data-filter="site" checked></label>
+<label class="filter"><span>✦ World firsts</span><input type="checkbox" data-filter="first" checked></label>
+<label class="filter"><span>♙ Notable people</span><input type="checkbox" data-filter="person" checked></label>
+<label class="filter"><span>♜ Empires &amp; kingdoms</span><input type="checkbox" data-filter="empire" checked></label>
+<div class="divider"></div><button class="reset" id="reset">↺ Reset map view</button></aside>
+<main class="mapwrap"><div id="map"></div><div class="map-top" id="status"></div><button class="fab" id="fab">💬 Ask ATLAS</button>
+<div class="mobile-tools"><button id="lt">☷ Layers</button><div id="ml" class="ml">
+<label><input type="checkbox" data-filter="war" checked> ⚔ Wars</label><label><input type="checkbox" data-filter="site" checked> ⌂ Sites</label><label><input type="checkbox" data-filter="first" checked> ✦ Firsts</label><label><input type="checkbox" data-filter="person" checked> ♙ People</label><label><input type="checkbox" data-filter="empire" checked> ♜ Empires</label></div></div></main>
+<aside class="right" id="info"></aside>
+<div class="chat" id="chat"><div class="ch"><div><div class="eyebrow">AI COMPANION</div><b id="ctxl">Ask anything</b></div><button class="btn" id="cx">×</button></div><div id="msgs"></div><div class="chips" id="chips"></div><div class="cin"><input id="cin" placeholder="Ask about history or geography…" enterkeyhint="send"><button class="btn gold" id="send">Send</button></div></div>
+
+<div class="timeline"><div class="time-head"><div><div class="eyebrow">TIME MACHINE</div><div class="year" id="yl"></div></div><div class="era" id="el"></div></div>
+<input id="year" type="range" min="-3000" max="2026" step="1" value="2026" aria-label="Year">
+<div class="tb"><button class="btn" id="back">− 100</button><button class="btn gold" id="mw">🌍 Meanwhile, around the world</button><button class="btn" id="fwd">+ 100</button></div></div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const map=L.map('map',{zoomControl:false,worldCopyJump:true,minZoom:2}).setView([25,15],2);
+L.control.zoom({position:innerWidth<=900?'topleft':'bottomright'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:18}).addTo(map);
+const events=[
+{y:-2600,name:'The Great Pyramid of Giza',type:'site',place:'Giza, Egypt',lat:29.9792,lon:31.1342,desc:'The Great Pyramid was built during Egypt’s Fourth Dynasty and remains one of the most remarkable monuments of the ancient world.'},
+{y:-2500,name:'Indus Valley urban civilisation',type:'empire',place:'Indus Valley, South Asia',lat:27.3,lon:68.1,desc:'Major urban centres such as Mohenjo-daro and Harappa flourished with planned streets, drainage systems and long-distance trade.'},
+{y:-776,name:'Traditional date of the first recorded Olympic Games',type:'first',place:'Olympia, Greece',lat:37.638,lon:21.63,desc:'Ancient Greek tradition places the first recorded Olympic Games at Olympia in 776 BCE.'},
+{y:-490,name:'Battle of Marathon',type:'war',place:'Marathon, Greece',lat:38.15,lon:23.96,desc:'Athenian and allied Greek forces defeated a Persian expeditionary force, a celebrated episode in the Greco-Persian Wars.'},
+{y:79,name:'Eruption of Mount Vesuvius',type:'site',place:'Pompeii, Italy',lat:40.75,lon:14.49,desc:'The eruption buried Pompeii and nearby settlements, preserving an extraordinary record of Roman urban life.'},
+{y:622,name:'Hijra',type:'first',place:'Mecca to Medina, Arabia',lat:24.47,lon:39.61,desc:'The migration of Muhammad and his followers from Mecca to Medina marks the beginning of the Islamic calendar.'},
+{y:1206,name:'Rise of the Mongol Empire',type:'empire',place:'Central Asia',lat:47.92,lon:106.92,desc:'Temüjin was proclaimed Genghis Khan, beginning the expansion of the Mongol Empire.'},
+{y:1453,name:'Fall of Constantinople',type:'war',place:'Istanbul, Türkiye',lat:41.008,lon:28.978,desc:'Ottoman forces captured Constantinople, ending the Byzantine Empire and transforming the balance of power in the eastern Mediterranean.'},
+{y:1492,name:'Columbus reaches the Caribbean',type:'first',place:'The Bahamas',lat:24.25,lon:-76,desc:'The 1492 voyage initiated sustained contact between Europe and the Americas, with profound and devastating consequences for Indigenous peoples.'},
+{y:1564,name:'Birth of Galileo Galilei',type:'person',place:'Pisa, Italy',lat:43.72,lon:10.4,desc:'Galileo’s work in astronomy, physics and mathematics helped shape the Scientific Revolution.'},
+{y:1757,name:'Battle of Plassey',type:'war',place:'Palashi, Bengal',lat:23.8,lon:88.25,desc:'The East India Company victory over the Nawab of Bengal and his French allies marked a major turning point in British expansion in India.'},
+{y:1776,name:'American Declaration of Independence',type:'first',place:'Philadelphia, USA',lat:39.95,lon:-75.16,desc:'Thirteen British colonies declared independence, leading to the formation of the United States.'},
+{y:1789,name:'French Revolution begins',type:'war',place:'Paris, France',lat:48.8566,lon:2.3522,desc:'A political and social revolution that ended the French monarchy and reshaped ideas of citizenship, sovereignty and political power.'},
+{y:1859,name:'Publication of On the Origin of Species',type:'first',place:'London, United Kingdom',lat:51.507,lon:-0.1278,desc:'Charles Darwin published his landmark work explaining evolution by natural selection.'},
+{y:1914,name:'World War I begins',type:'war',place:'Europe',lat:48.2,lon:16.37,desc:'A global conflict driven by alliances, imperial rivalries, militarism and the July Crisis after the assassination of Archduke Franz Ferdinand.'},
+{y:1939,name:'World War II begins in Europe',type:'war',place:'Poland',lat:52.23,lon:21.01,desc:'Germany’s invasion of Poland prompted Britain and France to declare war, beginning the European phase of the Second World War.'},
+{y:1945,name:'United Nations founded',type:'first',place:'San Francisco, USA',lat:37.77,lon:-122.42,desc:'The United Nations Charter came into force, establishing an international organisation intended to help maintain peace and cooperation.'},
+{y:1947,name:'Indian independence and Partition',type:'first',place:'South Asia',lat:28.61,lon:77.21,desc:'British rule ended in the subcontinent. British India was partitioned into India and Pakistan, triggering mass displacement and violence.'},
+{y:1969,name:'Apollo 11 Moon landing',type:'first',place:'Kennedy Space Center, USA',lat:28.57,lon:-80.65,desc:'Apollo 11 carried the first humans to land on the Moon, a milestone in space exploration.'},
+{y:1989,name:'Fall of the Berlin Wall',type:'first',place:'Berlin, Germany',lat:52.52,lon:13.405,desc:'The opening of the Berlin Wall became a defining symbol of the end of the Cold War division of Europe.'},
+{y:1991,name:'Dissolution of the Soviet Union',type:'empire',place:'Moscow, Russia',lat:55.75,lon:37.62,desc:'The Soviet Union dissolved into 15 independent states, transforming the political map of Eurasia.'}
+];
+// MEANWHILE dataset. y0/y1 = approximate span (negative = BC). All dates are approximate ("c.") unless a precise founding/event year is well established.
+const R=['Asia','Europe','Africa','North America','South America','Oceania'];
+const mw=[
+['Asia',-2600,-1900,'Indus Valley Civilisation (mature phase)','Harappa, Mohenjo-daro and other planned cities with drainage and standardised weights, linked by trade to Mesopotamia.','Its script remains undeciphered, so its politics and beliefs are uncertain.',27.33,68.14],
+['Asia',-206,220,'Han Dynasty, China','A centralised empire with a civil-service tradition; paper-making advances and the Silk Road trade date from this era.','Paper’s invention is traditionally credited to Cai Lun (c.105 AD); earlier paper-like materials exist.',34.27,108.95],
+['Asia',960,1279,'Song Dynasty, China','A commercial, urban society with movable-type printing, gunpowder weapons and major maritime trade.','',34.8,114.3],
+['Asia',1206,1526,'Delhi Sultanate','A succession of Muslim-ruled dynasties governing much of northern India from Delhi.','',28.61,77.21],
+['Asia',1206,1368,'Mongol Empire','Founded by Genghis Khan in 1206; became the largest contiguous land empire and connected Eurasian trade and ideas.','',47.92,106.92],
+['Asia',1526,1857,'Mughal Empire','Founded by Babur in 1526; ruled much of the subcontinent until the British ended it after the 1857 rebellion.','',27.18,78.02],
+['Asia',1949,2026,'People’s Republic of China','Proclaimed on 1 October 1949 after the Chinese Civil War.','',39.9,116.4],
+['Europe',-27,476,'Roman Empire (Western)','Augustus became first emperor in 27 BC; the western empire’s end is conventionally dated 476 AD.','Historians debate whether this was a sudden “fall” or a gradual transformation.',41.9,12.5],
+['Europe',330,1453,'Byzantine Empire','The eastern Roman state centred on Constantinople, lasting until the Ottoman conquest in 1453.','',41.01,28.98],
+['Europe',1088,1300,'Rise of the medieval university','The University of Bologna, traditionally dated to 1088, is among the oldest in Europe.','The 1088 date is traditional rather than a formal charter date.',44.49,11.34],
+['Europe',1095,1291,'The Crusades','Pope Urban II called the First Crusade in 1095 at Clermont; campaigns in the Levant continued until 1291.','',45.78,3.08],
+['Europe',1961,1989,'Berlin Wall','Divided Berlin from August 1961 until it was opened in November 1989.','',52.52,13.4],
+['Africa',-2686,-2181,'Egypt’s Old Kingdom (c.)','The age of the pyramid builders, including the Great Pyramid at Giza.','',29.98,31.13],
+['Africa',100,940,'Kingdom of Aksum (c.)','A major trading kingdom in the Ethiopian highlands and one of the earliest to adopt Christianity (4th century).','',14.13,38.72],
+['Africa',1100,1450,'Great Zimbabwe (c.)','Large stone-built capital of a Shona-speaking trading society in southern Africa.','',-20.27,30.93],
+['Africa',1235,1600,'Mali Empire (c.)','Founded by Sundiata Keita; grew rich on gold and salt trade and Timbuktu’s scholarship.','Exact territorial limits are uncertain.',11.4,-8.7],
+['Africa',1464,1591,'Songhai Empire','Dominated the middle Niger region, with Gao as a key centre, until a Moroccan invasion in 1591.','',16.27,-0.04],
+['Africa',1957,1957,'Ghana gains independence','The first sub-Saharan African colony to gain independence from Britain (6 March 1957).','',5.55,-0.2],
+['North America',-1200,-400,'Olmec culture (c.)','An early Mesoamerican society known for colossal stone heads, centred on San Lorenzo and La Venta.','',17.74,-94.76],
+['North America',100,550,'Teotihuacan (c.)','A vast planned city in the Valley of Mexico with huge pyramids.','The identity of its builders is still debated.',19.69,-98.84],
+['North America',250,900,'Classic Maya (c.)','City-states such as Tikal with advanced astronomy, mathematics and writing.','',17.22,-89.62],
+['North America',1050,1350,'Cahokia (c.)','The largest pre-Columbian city north of Mexico, near present-day St. Louis.','',38.66,-90.06],
+['North America',1428,1521,'Aztec Triple Alliance','Tenochtitlan, Texcoco and Tlacopan dominated central Mexico until the Spanish conquest.','',19.43,-99.13],
+['North America',1776,2026,'United States','Independence was declared in 1776; the Constitution took effect in 1789.','',38.9,-77.04],
+['South America',-3000,-1800,'Caral-Supe civilisation (c.)','One of the Americas’ oldest urban centres, with monumental platforms, on Peru’s coast.','',-10.89,-77.52],
+['South America',-900,-200,'Chavín culture (c.)','An Andean religious and artistic centre at Chavín de Huántar.','',-9.59,-77.18],
+['South America',-100,800,'Nazca culture (c.)','Known for polychrome pottery and the Nazca Lines geoglyphs.','',-14.83,-74.94],
+['South America',500,1000,'Tiwanaku (c.)','A major Andean ceremonial and political centre near Lake Titicaca.','',-16.55,-68.67],
+['South America',1438,1533,'Inca Empire','Expanded from Cusco across the Andes until Spanish conquest.','',-13.52,-71.97],
+['South America',1822,1822,'Brazil declares independence','Declared from Portugal on 7 September 1822.','',-23.59,-46.61],
+['Oceania',-3000,2026,'Aboriginal Australian peoples','Among the world’s longest continuous cultures; human presence in Australia is dated to at least c.50,000 years ago.','',-25,133],
+['Oceania',-1600,-500,'Lapita expansion (c.)','Seafaring Lapita peoples spread across the Southwest Pacific, reaching Fiji, Tonga and Samoa.','',-17.7,178],
+['Oceania',1250,1500,'Rapa Nui moai (c.)','Statue-building on Easter Island by a Polynesian society.','',-27.12,-109.35],
+['Oceania',1250,1300,'Polynesian settlement of Aotearoa (c.)','Māori ancestors reached New Zealand around the late 13th century.','Recent research favours c.1250–1300 AD.',-41.3,174.8],
+['Oceania',1840,1840,'Treaty of Waitangi','Signed 6 February 1840 between the British Crown and many Māori chiefs.','',-35.27,174.08],
+['Oceania',1901,1901,'Federation of Australia','Six colonies united as the Commonwealth of Australia on 1 January 1901.','',-33.87,151.21]
+].map(a=>({r:a[0],y0:a[1],y1:a[2],name:a[3],desc:a[4],note:a[5],lat:a[6],lon:a[7]}));
+const colors={war:'#e47d75',site:'#d8b36a',first:'#71b7d8',person:'#8bc6a2',empire:'#b99adf'};
+let markers=[],cLayers=[];
+const fy=y=>y<0?Math.abs(y).toLocaleString()+' BC':y+' AD';
+const span=(a,b)=>a===b?fy(a):fy(a)+' – '+(b>=2026?'present':fy(b));
+const era=y=>y<0?'ANCIENT WORLD':y<500?'CLASSICAL ANTIQUITY':y<1500?'MEDIEVAL ERA':y<1800?'EARLY MODERN':y<1914?'AGE OF EMPIRES':y<1946?'WORLD WARS':y<1991?'COLD WAR ERA':'CONTEMPORARY';
+const info=$('info');
+function panel(h){info.innerHTML='<button class="close" onclick="closeP()" aria-label="Close">×</button>'+h;info.scrollTop=0;info.classList.add('open')}
+function closeP(){info.classList.remove('open')}
+const filters=()=>[...document.querySelectorAll('[data-filter]')].filter(x=>x.checked).map(x=>x.dataset.filter);
+function render(){markers.forEach(m=>map.removeLayer(m));markers=[];const y=+$('year').value,f=filters();
+ const vis=events.filter(e=>e.y<=y&&e.y>=y-160&&f.includes(e.type));
+ vis.forEach(e=>{const m=L.circleMarker([e.lat,e.lon],{radius:9,color:colors[e.type],weight:2,fillColor:colors[e.type],fillOpacity:.9}).addTo(map);m.on('click',()=>showEvent(e));markers.push(m)});
+ $('yl').textContent=fy(y);$('el').textContent=era(y);$('status').textContent=fy(y).toUpperCase()+' · '+vis.length+' EVENTS (PREVIOUS 160 YRS)'}
+function showEvent(e){sel=e.name+' ('+e.place+', '+fy(e.y)+')';panel(`<div class="eyebrow">${e.type} · ${fy(e.y)}</div><h2>${e.name}</h2><div class="sub">${e.place}</div><div class="divider"></div><div class="fact-list">${e.desc}</div><div class="divider"></div><button class="btn" onclick="map.setView([${e.lat},${e.lon}],6);closeP()">⌖ Zoom to location</button>`)}
+$('year').addEventListener('input',render);
+const step=n=>{const r=$('year');r.value=Math.max(-3000,Math.min(2026,+r.value+n));render()};
+$('back').onclick=()=>step(-100);$('fwd').onclick=()=>step(100);
+document.querySelectorAll('[data-filter]').forEach(x=>x.addEventListener('change',e=>{document.querySelectorAll(`[data-filter="${e.target.dataset.filter}"]`).forEach(el=>el.checked=e.target.checked);render()}));
+$('lt').onclick=()=>$('ml').classList.toggle('open');$('reset').onclick=()=>map.setView([25,15],2);
+// MEANWHILE
+function mwCard(i,tag){const m=mw[i];return `<div class="mw" id="mw${i}" onclick="this.classList.toggle('open')"><div class="d">${span(m.y0,m.y1)}${tag?' · '+tag:''}</div><b>${m.name}</b><p>${m.desc}</p><div class="more"><p><i>${m.note||'Dates are approximate; see Wikipedia/Britannica for fuller context.'}</i></p><button class="btn" onclick="event.stopPropagation();map.setView([${m.lat},${m.lon}],5);closeP()">⌖ Locate on map</button></div></div>`}
+function meanwhile(){const y=+$('year').value;let h=`<div class="eyebrow">MEANWHILE, AROUND THE WORLD</div><h2>${fy(y)}</h2><div class="sub">Tap a card for more. Dates are approximate and events are not simultaneous with each other. Not every region has an entry in every era.</div>`;
+ R.forEach(r=>{const act=[],near=[];mw.forEach((m,i)=>{if(m.r!==r)return;if(y>=m.y0&&y<=m.y1)act.push(i);else if((y<m.y0&&m.y0-y<=50)||(y>m.y1&&y-m.y1<=50))near.push(i)});
+ h+=`<div class="rg">${r}</div>`;h+=act.map(i=>mwCard(i,'ACTIVE')).join('')+near.map(i=>mwCard(i,'WITHIN 50 YRS')).join('');if(!act.length&&!near.length)h+='<div class="sub">No entry yet for this region and period — not evidence that nothing happened.</div>'});
+ panel(h)}
+$('mw').onclick=meanwhile;
+// WIKIPEDIA HISTORIES + KEY PERIODS
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function wiki(title){const r=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(title.replace(/ /g,'_')));if(!r.ok)throw 0;const j=await r.json();if(j.type==='disambiguation'||!j.extract)throw 0;return j}
+const KEY={
+IND:[['Indus Valley Civilisation (c.)',-2600,-1900],['Maurya Empire (c.)',-321,-185],['Gupta Empire (c.)',320,550],['Delhi Sultanate',1206,1526],['Mughal Empire',1526,1857],['British rule (Company then Crown)',1757,1947],['Independence & Partition',1947,1947]],
+EGY:[['Old Kingdom (c.)',-2686,-2181],['New Kingdom (c.)',-1550,-1070],['Ptolemaic Kingdom',-305,-30],['Arab conquest',639,642],['Ottoman conquest',1517,1517],['Muhammad Ali’s rule begins',1805,1805],['Republic declared',1953,1953]],
+CHN:[['Qin dynasty',-221,-206],['Han dynasty',-206,220],['Tang dynasty',618,907],['Song dynasty',960,1279],['Yuan (Mongol) dynasty',1271,1368],['Ming dynasty',1368,1644],['Qing dynasty',1644,1912],['People’s Republic proclaimed',1949,1949]],
+IRQ:[['Sumerian city-states (c.)',-3500,-2000],['Akkadian Empire (c.)',-2334,-2154],['Babylon under Hammurabi (c.)',-1792,-1750],['Neo-Assyrian Empire (c.)',-911,-609],['Founding of Abbasid Baghdad',762,762],['Ottoman rule',1534,1918],['Kingdom of Iraq',1921,1958],['Republic',1958,1958]],
+ITA:[['Roman Republic (traditional date)',-509,-27],['Roman Empire begins',-27,-27],['Western empire ends (conventional)',476,476],['City-states & Renaissance (c.)',1300,1600],['Unification',1861,1861],['Republic established',1946,1946]]};
+function setYear(y){$('year').value=y;render();closeP()}
+function keyHTML(iso){const k=KEY[iso];if(!k)return '';return '<div class="divider"></div><div class="detail-title">Key periods · tap to jump the timeline</div>'+k.map(([n,a,b])=>`<div class="mw" onclick="setYear(${a})"><div class="d">${span(a,b)}</div><b>${n}</b></div>`).join('')+'<div class="sub">Dates are approximate (c.) where marked.</div>'}
+async function fillHistory(name,iso){const el=$('hist');if(!el)return;
+ const tries=['History of '+name,'History of the '+name,name];let j=null,t;
+ for(t of tries){try{j=await wiki(t);break}catch(e){}}
+ if(!$('hist'))return;
+ el.innerHTML=j?`<div class="fact-list">${esc(j.extract)}</div><a style="color:var(--gold);font-size:12px" target="_blank" rel="noopener" href="${esc(j.content_urls.mobile.page)}">Read more on Wikipedia ↗</a>`:'<div class="sub">Couldn’t load a history summary right now.</div>'}
+async function cityPanel(title,lat,lon){sel=title;panel(`<div class="eyebrow">CITY / PLACE PROFILE</div><h2>${esc(title)}</h2><div class="sub">${(+lat).toFixed(3)}°, ${(+lon).toFixed(3)}° · Loading…</div><div id="hist"></div>`);
+ try{const j=await wiki(title);if(!$('hist'))return;panel(`<div class="eyebrow">CITY / PLACE PROFILE</div><h2>${esc(j.title)}</h2><div class="sub">${esc(j.description||'')} · ${(+lat).toFixed(3)}°, ${(+lon).toFixed(3)}°</div><div class="divider"></div><div class="detail-title">History &amp; overview</div><div class="fact-list">${esc(j.extract)}</div><a style="color:var(--gold);font-size:12px" target="_blank" rel="noopener" href="${esc(j.content_urls.mobile.page)}">Read more on Wikipedia ↗</a><div class="divider"></div><div class="sub">Summary from Wikipedia; check the full article for sources and debates.</div>`)}
+ catch(e){panel(`<div class="eyebrow">PLACE</div><h2>${esc(title)}</h2><div class="sub">No reliable Wikipedia summary found for this exact name. Try a more specific search.</div>`)}}
+// COUNTRY
+const ANT=`<div class="eyebrow">CONTINENT PROFILE</div><h2>🇦🇶 Antarctica</h2><div class="sub">Earth’s southernmost continent — not a country</div><div class="stats"><div class="stat"><b>≈14.2M km²</b><span>Area</span></div><div class="stat"><b>None</b><span>Permanent population</span></div><div class="stat"><b>≈ −89 °C</b><span>Lowest recorded</span></div><div class="stat"><b>≈ 1,000–5,000</b><span>Seasonal researchers</span></div></div><div class="divider"></div><div class="detail-title">Geography &amp; climate</div><div class="fact-list">A mostly ice-covered continent around the South Pole, the coldest, driest and windiest on Earth. Its ice sheet holds most of the planet’s fresh water.</div><div class="divider"></div><div class="detail-title">Governance</div><div class="fact-list">The 1959 Antarctic Treaty (in force 1961) reserves the continent for peaceful, scientific use and pauses territorial claims. Seven states have claims; many others run research stations.</div><div class="divider"></div><div class="detail-title">History</div><div class="fact-list">First sighted in 1820. Roald Amundsen’s party reached the South Pole in December 1911.</div>`;
+async function country(name,p){sel=name;
+ if(/antarctica/i.test(name)){panel(ANT);return}
+ panel(`<div class="eyebrow">COUNTRY PROFILE</div><h2>${name}</h2><div class="sub">Loading…</div>`);
+ try{const iso=p&&(p.ISO_A3||p['ISO3166-1-Alpha-3']);let d=null;
+  if(iso&&iso!=='-99'){const r=await fetch('https://restcountries.com/v3.1/alpha/'+iso);if(r.ok)d=(await r.json())[0]}
+  if(!d){let r=await fetch('https://restcountries.com/v3.1/name/'+encodeURIComponent(name)+'?fullText=true');if(!r.ok)r=await fetch('https://restcountries.com/v3.1/name/'+encodeURIComponent(name));if(!r.ok)throw 0;d=(await r.json())[0]}
+  const v=x=>x||'—',cur=Object.values(d.currencies||{}).map(c=>c.name).join(', '),lg=Object.values(d.languages||{}).join(', ');
+  panel(`<div class="eyebrow">COUNTRY PROFILE · ${(d.region||'').toUpperCase()}</div><h2>${d.flag||''} ${d.name.common}</h2><div class="sub">${d.name.official}</div><div class="stats"><div class="stat"><b>${d.population?d.population.toLocaleString():'—'}</b><span>Population</span></div><div class="stat"><b>${d.area?d.area.toLocaleString()+' km²':'—'}</b><span>Area</span></div><div class="stat"><b>${v((d.capital||[])[0])}</b><span>Capital</span></div><div class="stat"><b>${v(d.cca3)}</b><span>ISO code</span></div></div><div class="detail-title">At a glance</div><div class="fact-list"><b>Region:</b> ${v(d.region)}${d.subregion?' · '+d.subregion:''}<br><b>Languages:</b> ${v(lg)}<br><b>Currency:</b> ${v(cur)}<br><b>Neighbours:</b> ${(d.borders||[]).join(' · ')||'No land borders'}</div><div class="divider"></div><div class="detail-title">History</div><div id="hist" class="sub">Loading history…</div>${keyHTML(d.cca3)}<div class="divider"></div><div class="sub">Borders shown are today’s, regardless of the timeline year.</div>`);fillHistory(d.name.common,d.cca3)
+ }catch(e){panel(`<div class="eyebrow">COUNTRY PROFILE</div><h2>${name}</h2><div class="sub">Country data could not be loaded. Check your connection and tap the country again.</div>`)}}
+fetch('https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson').then(r=>r.json()).then(g=>{
+ L.geoJSON(g,{style:{color:'#4b6377',weight:.8,fillColor:'#152432',fillOpacity:.15},onEachFeature:(f,l)=>{const p=f.properties||{},n=p.ADMIN||p.name||p.name_en||p.SOVEREIGNT;if(!n)return;cLayers.push({n,l});
+  l.on('click',()=>{country(n,p);$('status').textContent='SELECTED · '+n.toUpperCase()})}}).addTo(map)}).catch(()=>{$('status').textContent='COUNTRY BORDERS UNAVAILABLE · MAP STILL WORKS'});
+// SEARCH
+const sg=$('sugg');
+function hideS(){sg.style.display='none'}
+function goEvent(e){$('year').value=e.y;render();map.setView([e.lat,e.lon],6);showEvent(e);hideS()}
+$('search').addEventListener('input',ev=>{const q=ev.target.value.trim().toLowerCase();if(q.length<2)return hideS();
+ const items=[];cLayers.filter(c=>c.n.toLowerCase().includes(q)).slice(0,4).forEach(c=>items.push([c.n,'Country',()=>{map.fitBounds(c.l.getBounds());country(c.n,c.l.feature.properties);hideS()}]));
+ events.filter(e=>(e.name+e.place).toLowerCase().includes(q)).slice(0,5).forEach(e=>items.push([e.name,'Event · '+fy(e.y),()=>goEvent(e)]));
+ mw.filter(m=>m.name.toLowerCase().includes(q)).slice(0,3).forEach(m=>items.push([m.name,'Meanwhile · '+span(m.y0,m.y1),()=>{map.setView([m.lat,m.lon],5);hideS()}]));
+ sg.innerHTML='';items.forEach(([t,s,fn])=>{const d=document.createElement('div');d.innerHTML=`${t}<small>${s}</small>`;d.onclick=fn;sg.appendChild(d)});
+ const d=document.createElement('div');d.innerHTML=`Search places for “${ev.target.value.trim()}”<small>City or landmark · press Enter</small>`;d.onclick=()=>place(ev.target.value.trim());sg.appendChild(d);sg.style.display='block'});
+$('search').addEventListener('keydown',e=>{if(e.key==='Enter')place(e.target.value.trim())});
+async function place(q){if(!q)return;hideS();$('search').blur();$('status').textContent='SEARCHING…';
+ try{const a=await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q))).json();
+  if(a[0]){map.setView([+a[0].lat,+a[0].lon],8);const nm=a[0].display_name.split(',')[0];$('status').textContent=nm.toUpperCase();cityPanel(nm,a[0].lat,a[0].lon)}else $('status').textContent='NO MATCH FOUND'}catch(e){$('status').textContent='SEARCH UNAVAILABLE'}}
+map.on('click',()=>{hideS();$('ml').classList.remove('open')});
+// CHAT (optional: map works even if this fails)
+let sel=null,hist=[];
+const chatEl=$('chat');
+function ctx(){const c=map.getCenter();return{selected:sel,year:fy(+$('year').value),era:era(+$('year').value),activeLayers:filters(),mapCenter:[+c.lat.toFixed(1),+c.lng.toFixed(1)],zoom:map.getZoom()}}
+function chips(){const y=fy(+$('year').value),w=sel||'this region';$('ctxl').textContent=(sel||'World')+' · '+y;
+ const q=[`What happened in ${w} around ${y}?`,`Who controlled ${w} then?`,`What was happening elsewhere in the world around ${y}?`,`Five things most people don’t know about ${w}`];
+ $('chips').innerHTML='';q.forEach(t=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>ask(t);$('chips').appendChild(b)})}
+function md(t){return esc(t).split(/\n{2,}/).map(p=>'<p>'+p.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')+'</p>').join('')}
+function add(cls,h){const d=document.createElement('div');d.className='m '+cls;d.innerHTML=h;$('msgs').appendChild(d);$('msgs').scrollTop=1e9;return d}
+async function ask(t){t=(t||$('cin').value).trim();if(!t)return;$('cin').value='';$('chips').innerHTML='';add('u',esc(t));hist.push({role:'user',content:t});
+ const w=add('a','<i style="color:var(--muted)">Thinking…</i>');
+ try{const r=await fetch('/.netlify/functions/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:hist,context:ctx()})});
+  const j=await r.json();if(!r.ok||!j.text)throw new Error(j.error||'fail');hist.push({role:'assistant',content:j.text});w.innerHTML=md(j.text)}
+ catch(e){hist.pop();w.className='m err';w.textContent='The AI assistant isn’t available right now (it may not be set up yet). The atlas itself still works.'}
+ $('msgs').scrollTop=1e9}
+$('fab').onclick=()=>{chatEl.classList.add('open');closeP();chips();if(!$('msgs').children.length)add('a','<p>Hi! I can see what you’re exploring. Ask me about the place, the era on the timeline, or how civilisations connect.</p>')};
+$('cx').onclick=()=>chatEl.classList.remove('open');
+$('send').onclick=()=>ask();$('cin').addEventListener('keydown',e=>{if(e.key==='Enter')ask()});
+panel('<div class="eyebrow">WELCOME TO ATLAS</div><h2>Explore the world.</h2><div class="sub">Tap a country, drag the timeline, or press “Meanwhile” to see what was happening across the world in any era.</div>');
+if(innerWidth<=900)closeP();
+render();
+</script></body></html>
