@@ -17,7 +17,7 @@ aside{background:var(--panel);min-height:0;overflow:auto}.left{border-right:1px 
 .section-label{font-size:10px;letter-spacing:1.7px;color:#7890a4;font-weight:700;margin:7px 9px 12px}
 .filter{display:flex;align-items:center;justify-content:space-between;padding:10px;border-bottom:1px solid #1d2b37;font-size:12px;color:#c2cfda}.filter input{accent-color:var(--gold)}
 .mapwrap{position:relative;min-width:0;min-height:0}#map{height:100%;width:100%;background:#0b1219}
-.leaflet-tile-pane{filter:invert(1) hue-rotate(200deg) brightness(.82) contrast(.95) saturate(.45)}
+.osm .leaflet-tile-pane{filter:invert(1) hue-rotate(200deg) brightness(.82) contrast(.95) saturate(.45)}
 .map-top{position:absolute;top:12px;left:12px;z-index:800;background:#0d1823e8;border:1px solid var(--line);padding:9px 12px;border-radius:8px;font-size:11px;color:#b8c6d1;max-width:calc(100% - 120px)}
 .mobile-tools{display:none}
 .right{border-left:1px solid var(--line);padding:20px 18px}
@@ -74,7 +74,11 @@ input[type=range]{width:100%;accent-color:var(--gold);height:30px;margin:0;touch
 const $=id=>document.getElementById(id);
 const map=L.map('map',{zoomControl:false,worldCopyJump:true,minZoom:2}).setView([25,15],2);
 L.control.zoom({position:innerWidth<=900?'topleft':'bottomright'}).addTo(map);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:18}).addTo(map);
+// Basemap: Esri Dark Gray (English labels). If it fails to load, fall back to OpenStreetMap (local-language labels).
+const E='https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
+const eBase=L.tileLayer(E+'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri, HERE, Garmin, © OpenStreetMap contributors',maxZoom:16,maxNativeZoom:16}).addTo(map);
+const eLab=L.tileLayer(E+'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,maxNativeZoom:16}).addTo(map);
+let tErr=0;eBase.on('tileerror',()=>{if(++tErr===6){map.removeLayer(eBase);map.removeLayer(eLab);$('map').classList.add('osm');L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:18}).addTo(map)}});
 const events=[
 {y:-2600,name:'The Great Pyramid of Giza',type:'site',place:'Giza, Egypt',lat:29.9792,lon:31.1342,desc:'The Great Pyramid was built during Egypt’s Fourth Dynasty and remains one of the most remarkable monuments of the ancient world.'},
 {y:-2500,name:'Indus Valley urban civilisation',type:'empire',place:'Indus Valley, South Asia',lat:27.3,lon:68.1,desc:'Major urban centres such as Mohenjo-daro and Harappa flourished with planned streets, drainage systems and long-distance trade.'},
@@ -227,7 +231,7 @@ $('search').addEventListener('input',ev=>{const q=ev.target.value.trim().toLower
  const d=document.createElement('div');d.innerHTML=`Search places for “${ev.target.value.trim()}”<small>City or landmark · press Enter</small>`;d.onclick=()=>place(ev.target.value.trim());sg.appendChild(d);sg.style.display='block'});
 $('search').addEventListener('keydown',e=>{if(e.key==='Enter')place(e.target.value.trim())});
 async function place(q){if(!q)return;hideS();$('search').blur();$('status').textContent='SEARCHING…';
- try{const a=await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q))).json();
+ try{const a=await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=en&q='+encodeURIComponent(q))).json();
   if(a[0]){map.setView([+a[0].lat,+a[0].lon],8);const nm=a[0].display_name.split(',')[0];$('status').textContent=nm.toUpperCase();cityPanel(nm,a[0].lat,a[0].lon)}else $('status').textContent='NO MATCH FOUND'}catch(e){$('status').textContent='SEARCH UNAVAILABLE'}}
 map.on('click',()=>{hideS();$('ml').classList.remove('open')});
 // CHAT (optional: map works even if this fails)
