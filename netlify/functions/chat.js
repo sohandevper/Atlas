@@ -1,6 +1,6 @@
 // ATLAS chat proxy. Keeps your API key secret on Netlify's server.
-// Uses Google's Gemini API (free tier). Needs environment variable: GEMINI_API_KEY
-// Optional: ATLAS_MODEL to change the model (default below).
+// Uses Groq (free tier) if GROQ_API_KEY is set, otherwise Gemini if GEMINI_API_KEY is set.
+// Optional: ATLAS_MODEL to change the model.
 const SYSTEM = `You are ATLAS Companion, a friendly, knowledgeable geography and history tutor inside an interactive atlas app.
 Rules:
 - Be accurate. Never invent dates, events, names or quotes. If unsure, say so.
@@ -13,29 +13,40 @@ Rules:
 - After a teaching answer, optionally offer one short follow-up question.`;
 exports.handler = async (event) => {
   const H = { 'Content-Type': 'application/json' };
-  if (event.httpMethod !== 'POST') return { statusCode: 405, headers: H, body: '{"error":"POST only"}' };
-  if (!process.env.GEMINI_API_KEY) return { statusCode: 500, headers: H, body: '{"error":"Missing GEMINI_API_KEY"}' };
+  const out = (code, obj) => ({ statusCode: code, headers: H, body: JSON.stringify(obj) });
+  if (event.httpMethod !== 'POST') return out(405, { error: 'POST only' });
+  const groq = process.env.GROQ_API_KEY, gem = process.env.GEMINI_API_KEY;
+  if (!groq && !gem) return out(500, { error: 'No API key set (add GROQ_API_KEY in Netlify)' });
   try {
     const { messages = [], context = {} } = JSON.parse(event.body || '{}');
-    const msgs = messages.slice(-10).map(m => ({
-      role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: String(m.content).slice(0, 1500) }]
-    }));
-    if (!msgs.length || msgs[0].role !== 'user') return { statusCode: 400, headers: H, body: '{"error":"Bad request"}' };
-    const ctx = `Current atlas context: ${JSON.stringify(context).slice(0, 800)}`;
-    const model = process.env.ATLAS_MODEL || 'gemini-3.8-flash';
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
-      body: JSON.stringify({ system_instruction: { parts: [{ text: SYSTEM + '\n\n' + ctx }] }, contents: msgs, generationConfig: { maxOutputTokens: 1500 } })
-    });
-    const j = await r.json();
-    if (!r.ok) return { statusCode: 502, headers: H, body: JSON.stringify({ error: (j.error && j.error.message) || 'AI error' }) };
-    const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
-    const text = parts.map(c => c.text || '').join('\n').trim();
-    if (!text) return { statusCode: 502, headers: H, body: '{"error":"Empty reply"}' };
-    return { statusCode: 200, headers: H, body: JSON.stringify({ text }) };
+    const clean = messages.slice(-10).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content).slice(0, 1500) }));
+    if (!clean.length || clean[0].role !== 'user') return out(400, { error: 'Bad request' });
+    const sys = SYSTEM + '\n\nCurrent atlas context: ' + JSON.stringify(context).slice(0, 800);
+    let text = '';
+    if (groq) {
+      const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + groq },
+        body: JSON.stringify({ model: process.env.ATLAS_MODEL || 'llama-3.3-70b-versatile', max_tokens: 900, messages: [{ role: 'system', content: sys }, ...clean] })
+      });
+      const j = await r.json();
+      if (!r.ok) return out(502, { error: (j.error && j.error.message) || 'Groq error ' + r.status });
+      text = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content || '').trim();
+    } else {
+      const model = process.env.ATLAS_MODEL || 'gemini-3.8-flash';
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': gem },
+        body: JSON.stringify({ system_instruction: { parts: [{ text: sys }] }, contents: clean.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })), generationConfig: { maxOutputTokens: 1500 } })
+      });
+      const j = await r.json();
+      if (!r.ok) return out(502, { error: (j.error && j.error.message) || 'Gemini error ' + r.status });
+      const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+      text = parts.map(c => c.text || '').join('\n').trim();
+    }
+    if (!text) return out(502, { error: 'Empty reply' });
+    return out(200, { text });
   } catch (e) {
-    return { statusCode: 500, headers: H, body: JSON.stringify({ error: 'Server error' }) };
+    return out(500, { error: 'Server error' });
   }
 };
